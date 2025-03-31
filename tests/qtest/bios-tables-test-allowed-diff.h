@@ -5,3 +5,4 @@
 "tests/data/acpi/virt/DSDT.memhp",
 "tests/data/acpi/virt/DSDT.pxb",
 "tests/data/acpi/virt/DSDT.topology",
+"tests/data/acpi/virt/IORT",
