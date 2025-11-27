@@ -152,7 +152,6 @@ have_tpm = get_option('tpm') \
 # ub
 have_ub = get_option('ub') \
   .require(host_os == 'linux', error_message: 'UB is supported only on Linux') \
-  .require(cpu == 'aarch64', error_message: 'UB is supported only on aarch64') \
   .allowed()
 
 # vhost
