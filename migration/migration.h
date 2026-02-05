@@ -486,6 +486,7 @@ struct MigrationState {
     int64_t ram_reg_time;
     int64_t dev_mig_time;
     int64_t bdrv_time;
+    bool migration_finish;
     /* Number of migration iterations */
     uint64_t iteration_num;
 };
