@@ -752,6 +752,7 @@ static void process_incoming_migration_bh(void *opaque)
 {
     Error *local_err = NULL;
     MigrationIncomingState *mis = opaque;
+    int64_t start_time;
 
     trace_vmstate_downtime_checkpoint("dst-precopy-bh-enter");
 
@@ -789,7 +790,10 @@ static void process_incoming_migration_bh(void *opaque)
     if (!global_state_received() ||
         runstate_is_live(global_state_get_runstate())) {
         if (autostart) {
+            start_time = qemu_clock_get_ms(QEMU_CLOCK_REALTIME);
             vm_start();
+            qemu_log("vm start cost time: %ld ms\n",
+                     qemu_clock_get_ms(QEMU_CLOCK_REALTIME) - start_time);
         } else {
             runstate_set(RUN_STATE_PAUSED);
         }
@@ -2815,14 +2819,18 @@ static int migration_completion_precopy(MigrationState *s,
                                         int *current_active_state)
 {
     int ret;
+    int64_t start_time = 0;
+    bool vm_stop_called = false;
 
     bql_lock();
 
     if (!migrate_mode_is_cpr(s)) {
+        start_time = qemu_clock_get_ms(QEMU_CLOCK_REALTIME);
         ret = migration_stop_vm(s, RUN_STATE_FINISH_MIGRATE);
         if (ret < 0) {
             goto out_unlock;
         }
+        vm_stop_called = true;
     }
 
     ret = migration_maybe_pause(s, current_active_state,
@@ -2836,9 +2844,15 @@ static int migration_completion_precopy(MigrationState *s,
      * to remember to reactivate them if migration fails or is cancelled.
      */
     s->block_inactive = !migrate_colo();
+    if (vm_stop_called) {
+        qemu_log("stop vm cost time: %ld ms\n",
+                 qemu_clock_get_ms(QEMU_CLOCK_REALTIME) - start_time);
+    }
     migration_rate_set(RATE_LIMIT_DISABLED);
+    start_time = qemu_clock_get_ms(QEMU_CLOCK_REALTIME);
     ret = qemu_savevm_state_complete_precopy(s->to_dst_file, false,
                                              s->block_inactive);
+    s->precopy_time = qemu_clock_get_ms(QEMU_CLOCK_REALTIME) - start_time;
 out_unlock:
     bql_unlock();
     return ret;
