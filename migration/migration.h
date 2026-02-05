@@ -52,6 +52,10 @@ struct PostcopyBlocktimeContext;
  */
 #define CLEAR_BITMAP_SHIFT_MAX            31
 
+#ifdef CONFIG_URMA_MIGRATION
+#define MIGRATION_URMA_BW_LIMIT (5*1000*1000)
+#endif
+
 /*
  * The default HDBSS size. The value ranges [0, 9].
  * Set to 0 to disable the HDBSS feature.
