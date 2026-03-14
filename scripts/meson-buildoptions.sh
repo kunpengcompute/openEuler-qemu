@@ -226,6 +226,9 @@ meson_options_help() {
   printf "%s\n" '                  Xen PCI passthrough support'
   printf "%s\n" '  xkbcommon       xkbcommon support'
   printf "%s\n" '  zstd            zstd compression support'
+  printf "%s\n" '  mbind-by-proportion'
+  printf "%s\n" '                  support of one guest numa node alloc memory from multi'
+  printf "%s\n" '                  host nodes'
 }
 _meson_option_parse() {
   case $1 in
@@ -569,6 +572,8 @@ _meson_option_parse() {
     --disable-xkbcommon) printf "%s" -Dxkbcommon=disabled ;;
     --enable-zstd) printf "%s" -Dzstd=enabled ;;
     --disable-zstd) printf "%s" -Dzstd=disabled ;;
+    --enable-mbind-by-proportion) printf "%s" -Dmbind_by_proportion=enabled ;;
+    --disable-mbind-by-proportion) printf "%s" -Dmbind_by_proportion=disabled ;;
     *) return 1 ;;
   esac
 }
