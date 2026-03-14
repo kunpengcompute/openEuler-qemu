@@ -592,6 +592,8 @@
 #
 # @host-nodes: the list of NUMA host nodes to bind the memory to
 #
+# @host-nodes-propertion: the propertion of host nodes
+#
 # @policy: the NUMA policy (default: 'default')
 #
 # @prealloc: if true, preallocate memory (default: false)
@@ -628,6 +630,7 @@
 { 'struct': 'MemoryBackendProperties',
   'data': { '*dump': 'bool',
             '*host-nodes': ['uint16'],
+            '*host-nodes-propertion': 'str',
             '*merge': 'bool',
             '*policy': 'HostMemPolicy',
             '*prealloc': 'bool',

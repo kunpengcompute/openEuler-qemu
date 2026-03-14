@@ -2158,6 +2158,13 @@ if have_system
     config_host_data.set('CONFIG_AUDIO_' + k.to_upper(), v)
   endforeach
 
+# mbind_proportion
+have_mbind_proportion = get_option('mbind_by_proportion') \
+  .require(host_os == 'linux', error_message: 'mbind_by_proportion is supported only on Linux') \
+  .allowed()
+
+config_host_data.set('CONFIG_MBIND_PROPORTION', have_mbind_proportion)
+
   # Default to native drivers first, OSS second, SDL third
   audio_drivers_priority = \
     [ 'pa', 'coreaudio', 'dsound', 'sndio', 'oss' ] + \
@@ -4554,6 +4561,7 @@ summary_info += {'libudev':           libudev}
 summary_info += {'FUSE lseek':        fuse_lseek.found()}
 summary_info += {'selinux':           selinux}
 summary_info += {'libdw':             libdw}
+summary_info += {'mbind proportion':  have_mbind_proportion}
 if host_os == 'freebsd'
   summary_info += {'libinotify-kqueue': inotify}
 endif
