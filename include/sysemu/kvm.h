@@ -596,4 +596,9 @@ int kvm_set_memory_attributes_shared(hwaddr start, uint64_t size);
 
 int kvm_convert_memory(hwaddr start, hwaddr size, bool to_private);
 
+#ifdef CONFIG_HUGEPAGE_POD
+int kvm_update_touched_log(void);
+int kvm_clear_slot_dirty_bitmap(void *ram);
+#endif
+
 #endif
