@@ -2165,6 +2165,13 @@ have_mbind_proportion = get_option('mbind_by_proportion') \
 
 config_host_data.set('CONFIG_MBIND_PROPORTION', have_mbind_proportion)
 
+# hugepage pod
+have_hugepage_pod = get_option('hugepage_pod') \
+  .require(host_os == 'linux', error_message: 'hugepage_pod is supported only on Linux') \
+  .allowed()
+
+config_host_data.set('CONFIG_HUGEPAGE_POD', have_hugepage_pod)
+
   # Default to native drivers first, OSS second, SDL third
   audio_drivers_priority = \
     [ 'pa', 'coreaudio', 'dsound', 'sndio', 'oss' ] + \
@@ -4562,6 +4569,7 @@ summary_info += {'FUSE lseek':        fuse_lseek.found()}
 summary_info += {'selinux':           selinux}
 summary_info += {'libdw':             libdw}
 summary_info += {'mbind proportion':  have_mbind_proportion}
+summary_info += {'hugepage pod':      have_hugepage_pod}
 if host_os == 'freebsd'
   summary_info += {'libinotify-kqueue': inotify}
 endif

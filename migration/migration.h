@@ -537,4 +537,8 @@ int migration_rp_wait(MigrationState *s);
  */
 void migration_rp_kick(MigrationState *s);
 
+#ifdef CONFIG_HUGEPAGE_POD
+int ram_init_touched_log(void);
+#endif
+
 #endif
