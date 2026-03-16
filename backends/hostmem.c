@@ -151,6 +151,22 @@ out:
 #endif
 }
 
+#ifdef CONFIG_MBIND_PROPORTION
+static void
+host_memory_backend_set_propertion(Object *obj, Visitor *v, const char *name,
+                                   void *opaque, Error **errp)
+{
+#ifdef CONFIG_NUMA
+    HostMemoryBackend *backend = MEMORY_BACKEND(obj);
+    char *pro;
+    visit_type_str(v, name, &pro, errp);
+    backend->propertion = pro;
+#else
+    error_setg(errp, "NUMA node binding are not supported by this QEMU");
+#endif
+}
+#endif
+
 static int
 host_memory_backend_get_policy(Object *obj, Error **errp G_GNUC_UNUSED)
 {
@@ -660,6 +676,14 @@ host_memory_backend_class_init(ObjectClass *oc, void *data)
         NULL, NULL);
     object_class_property_set_description(oc, "host-nodes",
         "Binds memory to the list of NUMA host nodes");
+#ifdef CONFIG_MBIND_PROPORTION
+    object_class_property_add(oc, "host-nodes-propertion", "str",
+        NULL,
+        host_memory_backend_set_propertion,
+        NULL, NULL);
+    object_class_property_set_description(oc, "host-nodes-propertion",
+            "Mark the memory bind to host node by propertion");
+#endif
     object_class_property_add_enum(oc, "policy", "HostMemPolicy",
         &HostMemPolicy_lookup,
         host_memory_backend_get_policy,
