@@ -2370,6 +2370,7 @@ static void ram_bitmaps_destroy(void)
     }
 }
 
+#ifdef TARGET_AARCH64
 static void kvm_update_hdbss_cap(bool enable)
 {
     KVMState *s = kvm_state;
@@ -2394,6 +2395,7 @@ static void kvm_update_hdbss_cap(bool enable)
 
     return;
 }
+#endif
 
 static void ram_save_cleanup(void *opaque)
 {
@@ -2410,7 +2412,9 @@ static void ram_save_cleanup(void *opaque)
              * memory_global_dirty_log_stop will assert that
              * memory_global_dirty_log_start/stop used in pairs
              */
+#ifdef TARGET_AARCH64
             kvm_update_hdbss_cap(false);
+#endif
             memory_global_dirty_log_stop(GLOBAL_DIRTY_MIGRATION);
         }
     }
@@ -2814,7 +2818,9 @@ static bool ram_init_bitmaps(RAMState *rs, Error **errp)
             if (!ret) {
                 goto out_unlock;
             }
+#ifdef TARGET_AARCH64
             kvm_update_hdbss_cap(true);
+#endif
             memory_global_dirty_log_start(GLOBAL_DIRTY_MIGRATION, errp);
             migration_bitmap_sync_precopy(rs, false);
         }
