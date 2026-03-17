@@ -290,6 +290,9 @@ option('sndio', type: 'feature', value: 'auto',
 option('ub', type: 'feature', value: 'auto',
        description: 'unify bus support')
 
+option('urma_migration', type: 'feature', value: 'disabled',
+       description: 'live migration via urma protocol support')
+
 option('vhost_kernel', type: 'feature', value: 'auto',
        description: 'vhost kernel backend support')
 option('vhost_net', type: 'feature', value: 'auto',
