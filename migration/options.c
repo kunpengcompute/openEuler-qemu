@@ -162,6 +162,9 @@ Property migration_properties[] = {
     DEFINE_PROP_ZERO_PAGE_DETECTION("zero-page-detection", MigrationState,
                        parameters.zero_page_detection,
                        ZERO_PAGE_DETECTION_MULTIFD),
+    DEFINE_PROP_UINT8("hdbss-buffer-size", MigrationState,
+                      parameters.hdbss_buffer_size,
+                      DEFAULT_HDBSS_BUFFER_SIZE),
 
     /* Migration capabilities */
     DEFINE_PROP_MIG_CAP("x-xbzrle", MIGRATION_CAPABILITY_XBZRLE),
@@ -765,6 +768,13 @@ MigMode migrate_mode(void)
     return mode;
 }
 
+int migrate_hdbss_buffer_size(void)
+{
+    MigrationState *s = migrate_get_current();
+
+    return s->parameters.hdbss_buffer_size;
+}
+
 int migrate_multifd_channels(void)
 {
     MigrationState *s = migrate_get_current();
@@ -926,6 +936,8 @@ MigrationParameters *qmp_query_migrate_parameters(Error **errp)
     params->zero_page_detection = s->parameters.zero_page_detection;
     params->has_direct_io = true;
     params->direct_io = s->parameters.direct_io;
+    params->has_hdbss_buffer_size = true;
+    params->hdbss_buffer_size = s->parameters.hdbss_buffer_size;
 
     return params;
 }
@@ -959,6 +971,7 @@ void migrate_params_init(MigrationParameters *params)
     params->has_mode = true;
     params->has_zero_page_detection = true;
     params->has_direct_io = true;
+    params->has_hdbss_buffer_size = true;
 }
 
 /*
@@ -1247,6 +1260,10 @@ static void migrate_params_test_apply(MigrateSetParameters *params,
     if (params->has_direct_io) {
         dest->direct_io = params->direct_io;
     }
+
+    if (params->has_hdbss_buffer_size) {
+        dest->hdbss_buffer_size = params->hdbss_buffer_size;
+    }
 }
 
 static void migrate_params_apply(MigrateSetParameters *params, Error **errp)
@@ -1375,6 +1392,10 @@ static void migrate_params_apply(MigrateSetParameters *params, Error **errp)
 
     if (params->has_direct_io) {
         s->parameters.direct_io = params->direct_io;
+    }
+
+    if (params->has_hdbss_buffer_size) {
+        s->parameters.hdbss_buffer_size = params->hdbss_buffer_size;
     }
 }
 
