@@ -380,6 +380,12 @@ void migration_incoming_state_destroy(void)
 {
     struct MigrationIncomingState *mis = migration_incoming_get_current();
 
+#ifdef CONFIG_URMA_MIGRATION
+    if (migrate_urma()) {
+        urma_migration_cleanup();
+    }
+#endif
+
     multifd_recv_cleanup();
 
     if (mis->to_src_file) {
@@ -590,6 +596,17 @@ bool migrate_uri_parse(const char *uri, MigrationChannel **channel,
             return false;
         }
         addr->transport = MIGRATION_ADDRESS_TYPE_RDMA;
+#ifdef CONFIG_URMA_MIGRATION
+    } else if (strstart(uri, "urma:", NULL) || strstart(uri, "hcom:", NULL)) {
+        SocketAddress *saddr = socket_parse(uri, errp);
+        if (!saddr) {
+            return false;
+        }
+        addr->u.socket.type = saddr->type;
+        addr->u.socket.u = saddr->u;
+        addr->transport = MIGRATION_ADDRESS_TYPE_URMA;
+        g_free(saddr);
+#endif
     } else if (strstart(uri, "tcp:", NULL) ||
                 strstart(uri, "unix:", NULL) ||
                 strstart(uri, "vsock:", NULL) ||
@@ -707,6 +724,10 @@ static void qemu_start_incoming_migration(const char *uri, bool has_channels,
         }
         rdma_start_incoming_migration(&addr->u.rdma, errp);
 #endif
+#ifdef CONFIG_URMA_MIGRATION
+    } else if (addr->transport == MIGRATION_ADDRESS_TYPE_URMA) {
+        urma_start_incoming_migration(&addr->u.socket, errp);
+#endif
     } else if (addr->transport == MIGRATION_ADDRESS_TYPE_EXEC) {
         exec_start_incoming_migration(addr->u.exec.args, errp);
     } else if (addr->transport == MIGRATION_ADDRESS_TYPE_FILE) {
@@ -794,6 +815,16 @@ process_incoming_migration_co(void *opaque)
     migrate_set_state(&mis->state, MIGRATION_STATUS_SETUP,
                       MIGRATION_STATUS_ACTIVE);
 
+#ifdef CONFIG_URMA_MIGRATION
+    if (migrate_urma()) {
+        if (qemu_exchange_urma_info(qemu_file_get_return_path(mis->from_src_file),
+                                    migrate_get_current()->urma_ctx,
+                                    true)) {
+            goto fail;
+        }
+    }
+#endif
+
     mis->loadvm_co = qemu_coroutine_self();
     ret = qemu_loadvm_state(mis->from_src_file);
     mis->loadvm_co = NULL;
@@ -840,6 +871,12 @@ fail:
     error_free(local_err);
 
     migration_incoming_state_destroy();
+
+#ifdef CONFIG_URMA_MIGRATION
+    if (migrate_urma()) {
+        urma_migration_cleanup();
+    }
+#endif
 
     if (mis->exit_on_error) {
         WITH_QEMU_LOCK_GUARD(&s->error_mutex) {
@@ -1411,6 +1448,12 @@ static void migrate_fd_cleanup(MigrationState *s)
 
     qemu_savevm_state_cleanup();
 
+#ifdef CONFIG_URMA_MIGRATION
+    if (migrate_urma()) {
+        urma_migration_cleanup();
+    }
+#endif
+
     close_return_path_on_source(s);
 
     if (s->to_dst_file) {
@@ -1734,6 +1777,7 @@ int migrate_init(MigrationState *s, Error **errp)
     s->threshold_size = 0;
     s->switchover_acked = false;
     s->rdma_migration = false;
+    s->urma_migration = false;
     /*
      * set mig_stats memory to zero for a new migration
      */
@@ -2133,6 +2177,10 @@ void qmp_migrate(const char *uri, bool has_channels,
 #ifdef CONFIG_RDMA
     } else if (addr->transport == MIGRATION_ADDRESS_TYPE_RDMA) {
         rdma_start_outgoing_migration(s, &addr->u.rdma, &local_err);
+#endif
+#ifdef CONFIG_URMA_MIGRATION
+    } else if (addr->transport == MIGRATION_ADDRESS_TYPE_URMA) {
+        urma_start_outgoing_migration(s, &addr->u.socket, &local_err);
 #endif
     } else if (addr->transport == MIGRATION_ADDRESS_TYPE_EXEC) {
         exec_start_outgoing_migration(s, addr->u.exec.args, &local_err);
@@ -3525,6 +3573,13 @@ static void *migration_thread(void *opaque)
         goto out;
     }
 
+#ifdef CONFIG_URMA_MIGRATION
+    if (migrate_urma()) {
+        qemu_exchange_urma_info(qemu_file_get_return_path(s->to_dst_file), s->urma_ctx, false);
+        qemu_urma_import(s->urma_ctx);
+    }
+#endif
+
     s->setup_time = qemu_clock_get_ms(QEMU_CLOCK_HOST) - setup_start;
 
     trace_migration_thread_setup_complete();
@@ -3725,6 +3780,9 @@ fail_setup:
     qemu_fclose(fb);
     object_unref(OBJECT(s));
     rcu_unregister_thread();
+#ifdef CONFIG_URMA_MIGRATION
+    record_migration_log(s);
+#endif
 
     return NULL;
 }

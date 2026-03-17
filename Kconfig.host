@@ -55,3 +55,6 @@ config HV_BALLOON_POSSIBLE
 
 config UB
     bool
+
+config URMA_MIGRATION
+    bool

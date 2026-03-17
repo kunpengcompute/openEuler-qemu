@@ -27,6 +27,9 @@
 #include "postcopy-ram.h"
 #include "sysemu/runstate.h"
 #include "migration/misc.h"
+#ifdef CONFIG_URMA_MIGRATION
+#include "urma.h"
+#endif
 
 struct PostcopyBlocktimeContext;
 
@@ -464,6 +467,17 @@ struct MigrationState {
     bool switchover_acked;
     /* Is this a rdma migration */
     bool rdma_migration;
+
+    /* Is this a urma migration */
+    bool urma_migration;
+#ifdef CONFIG_URMA_MIGRATION
+    URMAContext *urma_ctx;
+#endif
+    int64_t urma_init_time;
+    int64_t urma_exchange_time;
+    int64_t last_memcpy_time;
+    int64_t ram_reg_time;
+    int64_t dev_mig_time;
 };
 
 void migrate_set_state(MigrationStatus *state, MigrationStatus old_state,
