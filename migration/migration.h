@@ -562,4 +562,7 @@ void migration_rp_kick(MigrationState *s);
 int ram_init_touched_log(void);
 #endif
 
+bool need_fast_migrate(void);
+void migration_downtime_start(MigrationState *s);
+
 #endif
