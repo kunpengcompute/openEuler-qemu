@@ -476,6 +476,9 @@
 #     and enter to the completion phase:suspend the source VM and
 #     synchronize all VM states to the destination host.  (Since 8.2)
 #
+# @devices-parallel: If enabled, parallel save vmstate with stop cpu.
+#     (Since 8.2)
+#
 # @mapped-ram: Migrate using fixed offsets in the migration file for
 #     each RAM page.  Requires a migration URI that supports seeking,
 #     such as a file.  (since 9.0)
@@ -488,7 +491,7 @@
 ##
 { 'enum': 'MigrationCapability',
   'data': ['xbzrle', 'rdma-pin-all', 'auto-converge', 'zero-blocks',
-           'events', 'postcopy-ram', 'onecopy',
+           'events', 'postcopy-ram', 'onecopy', 'devices-parallel',
            { 'name': 'x-colo', 'features': [ 'unstable' ] },
            'release-ram',
            'return-path', 'pause-before-switchover', 'multifd',
@@ -550,7 +553,8 @@
 #           {"state": true, "capability": "events"},
 #           {"state": false, "capability": "postcopy-ram"},
 #           {"state": false, "capability": "x-colo"},
-#           {"state": false, "capability": "onecopy"}
+#           {"state": false, "capability": "onecopy"},
+#           {"state": false, "capability": "devices-parallel"}
 #        ]}
 ##
 { 'command': 'query-migrate-capabilities', 'returns':   ['MigrationCapabilityStatus']}
