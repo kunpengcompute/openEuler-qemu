@@ -148,6 +148,8 @@ static bool transport_supports_multi_channels(MigrationAddress *addr)
                 saddr->type == SOCKET_ADDRESS_TYPE_VSOCK);
     } else if (addr->transport == MIGRATION_ADDRESS_TYPE_FILE) {
         return migrate_mapped_ram();
+    } else if (addr->transport == MIGRATION_ADDRESS_TYPE_URMA) {
+        return true;
     } else {
         return false;
     }
