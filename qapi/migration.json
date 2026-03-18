@@ -472,6 +472,10 @@
 #     and can result in more stable read performance.  Requires KVM
 #     with accelerator property "dirty-ring-size" set.  (Since 8.1)
 #
+# @onecopy: If enabled, live migration will skip the iteration phase
+#     and enter to the completion phase:suspend the source VM and
+#     synchronize all VM states to the destination host.  (Since 8.2)
+#
 # @mapped-ram: Migrate using fixed offsets in the migration file for
 #     each RAM page.  Requires a migration URI that supports seeking,
 #     such as a file.  (since 9.0)
@@ -484,7 +488,7 @@
 ##
 { 'enum': 'MigrationCapability',
   'data': ['xbzrle', 'rdma-pin-all', 'auto-converge', 'zero-blocks',
-           'events', 'postcopy-ram',
+           'events', 'postcopy-ram', 'onecopy',
            { 'name': 'x-colo', 'features': [ 'unstable' ] },
            'release-ram',
            'return-path', 'pause-before-switchover', 'multifd',
@@ -545,7 +549,8 @@
 #           {"state": false, "capability": "zero-blocks"},
 #           {"state": true, "capability": "events"},
 #           {"state": false, "capability": "postcopy-ram"},
-#           {"state": false, "capability": "x-colo"}
+#           {"state": false, "capability": "x-colo"},
+#           {"state": false, "capability": "onecopy"}
 #        ]}
 ##
 { 'command': 'query-migrate-capabilities', 'returns':   ['MigrationCapabilityStatus']}
