@@ -118,6 +118,12 @@ typedef struct Visitor Visitor;
 typedef struct VMChangeStateEntry VMChangeStateEntry;
 typedef struct VMStateDescription VMStateDescription;
 
+/* UB typedef */
+typedef struct UBDevice UBDevice;
+typedef struct USIMessage USIMessage;
+typedef struct UBBus UBBus;
+typedef struct UMMUViommu UMMUViommu;
+
 /*
  * Pointer types
  * Such typedefs should be limited to cases where the typedef's users

@@ -41,3 +41,7 @@ config VFIO_IGD
     bool
     default y if PC_PCI
     depends on VFIO_PCI
+
+config VFIO_UB
+    bool
+    default y if UB
