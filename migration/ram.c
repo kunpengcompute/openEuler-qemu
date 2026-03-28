@@ -38,6 +38,7 @@
 #include "migration-stats.h"
 #include "migration/register.h"
 #include "migration/misc.h"
+#include "migration/options.h"
 #include "qemu-file.h"
 #include "postcopy-ram.h"
 #include "page_cache.h"
@@ -67,6 +68,10 @@
 #if defined(__linux__)
 #include "qemu/userfaultfd.h"
 #endif /* defined(__linux__) */
+
+#ifdef CONFIG_HUGEPAGE_POD
+#include "sysemu/kvm.h"
+#endif
 
 /***********************************************************/
 /* ram save/restore */
@@ -1180,8 +1185,19 @@ static bool control_save_page(PageSearchStatus *pss,
 {
     int ret;
 
+#ifdef CONFIG_URMA_MIGRATION
+    if (migrate_urma()) {
+        ret = urma_control_save_page(pss->pss_channel, pss->block->offset, offset,
+                                     TARGET_PAGE_SIZE);
+    } else {
+        ret = rdma_control_save_page(pss->pss_channel, pss->block->offset, offset,
+                                     TARGET_PAGE_SIZE);
+    }
+#else
     ret = rdma_control_save_page(pss->pss_channel, pss->block->offset, offset,
                                  TARGET_PAGE_SIZE);
+#endif
+
     if (ret == RAM_SAVE_CONTROL_NOT_SUPP) {
         return false;
     }
@@ -2365,6 +2381,33 @@ static void ram_bitmaps_destroy(void)
     }
 }
 
+#ifdef TARGET_AARCH64
+static void kvm_update_hdbss_cap(bool enable)
+{
+    KVMState *s = kvm_state;
+    int size, ret;
+
+    if (s == NULL || !kvm_check_extension(s, KVM_CAP_ARM_HW_DIRTY_STATE_TRACK)) {
+        return;
+    }
+
+    size = migrate_hdbss_buffer_size();
+    if (size < 0 || size > MAX_HDBSS_BUFFER_SIZE) {
+        fprintf(stderr, "Invalid hdbss buffer size: %d\n", size);
+        return;
+    }
+
+    ret = kvm_vm_enable_cap(s, KVM_CAP_ARM_HW_DIRTY_STATE_TRACK, 0,
+                            enable ? size : 0);
+    if (ret) {
+        fprintf(stderr, "Could not %s KVM_CAP_ARM_HW_DIRTY_STATE_TRACK: %d\n",
+                        enable ? "enable" : "disable", ret);
+    }
+
+    return;
+}
+#endif
+
 static void ram_save_cleanup(void *opaque)
 {
     RAMState **rsp = opaque;
@@ -2380,6 +2423,9 @@ static void ram_save_cleanup(void *opaque)
              * memory_global_dirty_log_stop will assert that
              * memory_global_dirty_log_start/stop used in pairs
              */
+#ifdef TARGET_AARCH64
+            kvm_update_hdbss_cap(false);
+#endif
             memory_global_dirty_log_stop(GLOBAL_DIRTY_MIGRATION);
         }
     }
@@ -2783,6 +2829,10 @@ static bool ram_init_bitmaps(RAMState *rs, Error **errp)
             if (!ret) {
                 goto out_unlock;
             }
+#ifdef TARGET_AARCH64
+            kvm_update_hdbss_cap(true);
+#endif
+            memory_global_dirty_log_start(GLOBAL_DIRTY_MIGRATION, errp);
             migration_bitmap_sync_precopy(rs, false);
         }
     }
@@ -2802,6 +2852,10 @@ out_unlock:
     return true;
 }
 
+#ifdef CONFIG_HUGEPAGE_POD
+static int ram_init_touched_bitmap(RAMState *rs);
+#endif
+
 static int ram_init_all(RAMState **rsp, Error **errp)
 {
     if (!ram_state_init(rsp, errp)) {
@@ -2816,6 +2870,12 @@ static int ram_init_all(RAMState **rsp, Error **errp)
     if (!ram_init_bitmaps(*rsp, errp)) {
         return -1;
     }
+
+#ifdef CONFIG_HUGEPAGE_POD
+    if (ram_init_touched_bitmap(*rsp)) {
+        return -1;
+    }
+#endif
 
     return 0;
 }
@@ -3206,6 +3266,19 @@ static int ram_save_iterate(QEMUFile *f, void *opaque)
         qemu_file_set_error(f, ret);
     }
 
+#ifdef CONFIG_URMA_MIGRATION
+    /*
+     * During urma migration, we need wait all data write done
+     * to obtain the actual bandwidth.
+     */
+    if (migrate_urma()) {
+        ret = qemu_flush_urma_write(migrate_get_current()->urma_ctx);
+        if (ret < 0) {
+            qemu_file_set_error(f, ret);
+        }
+    }
+#endif
+
 out:
     if (ret >= 0
         && migration_is_setup_or_active()) {
@@ -3243,8 +3316,23 @@ static int ram_save_complete(QEMUFile *f, void *opaque)
     RAMState **temp = opaque;
     RAMState *rs = *temp;
     int ret = 0;
+    MigrationState *s = migrate_get_current();
+    int64_t start_time = 0;
 
     rs->last_stage = !migration_in_colo_state();
+
+#ifdef CONFIG_URMA_MIGRATION
+    if (migrate_urma() && migrate_onecopy_ram()) {
+        start_time = qemu_clock_get_ms(QEMU_CLOCK_REALTIME);
+        ret = qemu_urma_write_all(s->urma_ctx);
+        if (ret < 0) {
+            qemu_file_set_error(f, ret);
+            return ret;
+        }
+
+        goto finish;
+    }
+#endif
 
     WITH_RCU_READ_LOCK_GUARD() {
         if (!migration_in_postcopy()) {
@@ -3259,6 +3347,7 @@ static int ram_save_complete(QEMUFile *f, void *opaque)
 
         /* try transferring iterative blocks of memory */
 
+        start_time = qemu_clock_get_ms(QEMU_CLOCK_REALTIME);
         /* flush all remaining blocks regardless of rate limiting */
         qemu_mutex_lock(&rs->bitmap_mutex);
         while (true) {
@@ -3283,6 +3372,9 @@ static int ram_save_complete(QEMUFile *f, void *opaque)
         }
     }
 
+#ifdef CONFIG_URMA_MIGRATION
+finish:
+#endif
     ret = multifd_send_sync_main();
     if (ret < 0) {
         return ret;
@@ -3301,7 +3393,16 @@ static int ram_save_complete(QEMUFile *f, void *opaque)
     }
 
     qemu_put_be64(f, RAM_SAVE_FLAG_EOS);
-    return qemu_fflush(f);
+    ret = qemu_fflush(f);
+
+#ifdef CONFIG_URMA_MIGRATION
+    if (migrate_urma()) {
+        ret |= qemu_flush_urma_write(s->urma_ctx);
+    }
+#endif
+
+    s->last_memcpy_time = qemu_clock_get_ms(QEMU_CLOCK_REALTIME) - start_time;
+    return ret;
 }
 
 static void ram_state_pending_estimate(void *opaque, uint64_t *must_precopy,
@@ -4551,3 +4652,54 @@ void ram_mig_init(void)
     register_savevm_live("ram", 0, 4, &savevm_ram_handlers, &ram_state);
     ram_block_notifier_add(&ram_mig_ram_notifier);
 }
+
+#ifdef CONFIG_HUGEPAGE_POD
+static int ram_init_touched_bitmap(RAMState *rs)
+{
+    RAMBlock *block;
+    bool has_pod = false;
+
+    qemu_mutex_lock_ramlist();
+    rcu_read_lock();
+    RAMBLOCK_FOREACH_NOT_IGNORED(block) {
+        if (!memory_region_is_huge_pod(block->mr)) {
+            continue;
+        }
+
+        kvm_clear_slot_dirty_bitmap(block->host);
+        has_pod = true;
+    }
+    rcu_read_unlock();
+    qemu_mutex_unlock_ramlist();
+
+    if (!has_pod) {
+        return 0;
+    }
+
+    if (ram_init_touched_log()) {
+        error_report("POD: Init touched log failed\n");
+        return -1;
+    }
+
+    info_report("Start update touched log bitmaps\n");
+    qemu_mutex_lock_ramlist();
+    rcu_read_lock();
+    RAMBLOCK_FOREACH_NOT_IGNORED(block) {
+        if (!memory_region_is_huge_pod(block->mr)) {
+            continue;
+        }
+
+        ram_state->migration_dirty_pages -=
+                  bitmap_count_one_with_offset(block->bmap, 0,
+                                               block->used_length >> TARGET_PAGE_BITS);
+        bitmap_clear(block->bmap, 0, block->used_length >> TARGET_PAGE_BITS);
+    }
+    migration_bitmap_sync_precopy(rs, false);
+    rcu_read_unlock();
+    qemu_mutex_unlock_ramlist();
+
+    info_report("End update touched log bitmaps, touched pages %lu\n",
+            (unsigned long)ram_state->migration_dirty_pages);
+    return 0;
+}
+#endif

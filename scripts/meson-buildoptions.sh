@@ -55,6 +55,8 @@ meson_options_help() {
   printf "%s\n" '  --enable-tsan            enable thread sanitizer'
   printf "%s\n" '  --enable-ub              enable unify bus'
   printf "%s\n" '  --disable-ub             disable unify bus'
+  printf "%s\n" '  --enable-urma-migration  enable urma migration'
+  printf "%s\n" '  --disable-urma-migration disable urma migration'
   printf "%s\n" '  --firmwarepath=VALUES    search PATH for firmware files [share/qemu-'
   printf "%s\n" '                           firmware]'
   printf "%s\n" '  --iasl=VALUE             Path to ACPI disassembler'
@@ -192,6 +194,7 @@ meson_options_help() {
   printf "%s\n" '  u2f             U2F emulation support'
   printf "%s\n" '  uadk            UADK Library support'
   printf "%s\n" '  ub              unify bus support'
+  printf "%s\n" '  urma-migration  live migration via urma protocol support'
   printf "%s\n" '  usb-redir       libusbredir support'
   printf "%s\n" '  vde             vde network backend support'
   printf "%s\n" '  vdi             vdi image format support'
@@ -226,6 +229,10 @@ meson_options_help() {
   printf "%s\n" '                  Xen PCI passthrough support'
   printf "%s\n" '  xkbcommon       xkbcommon support'
   printf "%s\n" '  zstd            zstd compression support'
+  printf "%s\n" '  mbind-by-proportion'
+  printf "%s\n" '                  support of one guest numa node alloc memory from multi'
+  printf "%s\n" '                  host nodes'
+  printf "%s\n" '  hugepage-pod    support of hugepage use on demand'
 }
 _meson_option_parse() {
   case $1 in
@@ -510,6 +517,8 @@ _meson_option_parse() {
     --disable-uadk) printf "%s" -Duadk=disabled ;;
     --enable-ub) printf "%s" -Dub=enabled ;;
     --disable-ub) printf "%s" -Dub=disabled ;;
+    --enable-urma-migration) printf "%s" -Durma_migration=enabled ;;
+    --disable-urma-migration) printf "%s" -Durma_migration=disabled ;;
     --enable-usb-redir) printf "%s" -Dusb_redir=enabled ;;
     --disable-usb-redir) printf "%s" -Dusb_redir=disabled ;;
     --enable-vde) printf "%s" -Dvde=enabled ;;
@@ -569,6 +578,10 @@ _meson_option_parse() {
     --disable-xkbcommon) printf "%s" -Dxkbcommon=disabled ;;
     --enable-zstd) printf "%s" -Dzstd=enabled ;;
     --disable-zstd) printf "%s" -Dzstd=disabled ;;
+    --enable-mbind-by-proportion) printf "%s" -Dmbind_by_proportion=enabled ;;
+    --disable-mbind-by-proportion) printf "%s" -Dmbind_by_proportion=disabled ;;
+    --enable-hugepage-pod) printf "%s" -Dhugepage_pod=enabled ;;
+    --disable-hugepage-pod) printf "%s" -Dhugepage_pod=disabled ;;
     *) return 1 ;;
   esac
 }

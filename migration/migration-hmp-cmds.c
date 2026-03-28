@@ -358,6 +358,11 @@ void hmp_info_migrate_parameters(Monitor *mon, const QDict *qdict)
                                MIGRATION_PARAMETER_DIRECT_IO),
                            params->direct_io ? "on" : "off");
         }
+
+        assert(params->has_hdbss_buffer_size);
+        monitor_printf(mon, "%s: %u\n",
+            MigrationParameter_str(MIGRATION_PARAMETER_HDBSS_BUFFER_SIZE),
+            params->hdbss_buffer_size);
     }
 
     qapi_free_MigrationParameters(params);
@@ -634,6 +639,10 @@ void hmp_migrate_set_parameter(Monitor *mon, const QDict *qdict)
     case MIGRATION_PARAMETER_DIRECT_IO:
         p->has_direct_io = true;
         visit_type_bool(v, param, &p->direct_io, &err);
+        break;
+    case MIGRATION_PARAMETER_HDBSS_BUFFER_SIZE:
+        p->has_hdbss_buffer_size = true;
+        visit_type_uint8(v, param, &p->hdbss_buffer_size, &err);
         break;
     default:
         assert(0);
