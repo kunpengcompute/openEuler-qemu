@@ -2,6 +2,7 @@ source tpm/Kconfig
 
 config IOMMUFD
     bool
+    default y
     depends on VFIO
 
 config SPDM_SOCKET

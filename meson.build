@@ -2147,6 +2147,21 @@ endif
 
 config_host_data = configuration_data()
 
+# mbind_proportion
+have_mbind_proportion = get_option('mbind_by_proportion') \
+  .require(host_os == 'linux', error_message: 'mbind_by_proportion is supported only on Linux') \
+  .allowed()
+
+config_host_data.set('CONFIG_MBIND_PROPORTION', have_mbind_proportion)
+
+# hugepage pod
+have_hugepage_pod = get_option('hugepage_pod') \
+  .require(host_os == 'linux', error_message: 'hugepage_pod is supported only on Linux') \
+  .require(cpu == 'aarch64', error_message: 'hugepage_pod is supported only on aarch64') \
+  .allowed()
+
+config_host_data.set('CONFIG_HUGEPAGE_POD', have_hugepage_pod)
+
 audio_drivers_selected = []
 if have_system
   audio_drivers_available = {
@@ -2163,21 +2178,6 @@ if have_system
   foreach k, v: audio_drivers_available
     config_host_data.set('CONFIG_AUDIO_' + k.to_upper(), v)
   endforeach
-
-# mbind_proportion
-have_mbind_proportion = get_option('mbind_by_proportion') \
-  .require(host_os == 'linux', error_message: 'mbind_by_proportion is supported only on Linux') \
-  .allowed()
-
-config_host_data.set('CONFIG_MBIND_PROPORTION', have_mbind_proportion)
-
-# hugepage pod
-have_hugepage_pod = get_option('hugepage_pod') \
-  .require(host_os == 'linux', error_message: 'hugepage_pod is supported only on Linux') \
-  .require(cpu == 'aarch64', error_message: 'hugepage_pod is supported only on aarch64') \
-  .allowed()
-
-config_host_data.set('CONFIG_HUGEPAGE_POD', have_hugepage_pod)
 
   # Default to native drivers first, OSS second, SDL third
   audio_drivers_priority = \
