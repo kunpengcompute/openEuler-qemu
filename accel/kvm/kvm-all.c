@@ -26,10 +26,6 @@
 #include "qapi/error.h"
 #include "hw/pci/msi.h"
 #include "hw/pci/msix.h"
-#ifdef CONFIG_UB
-#include "hw/ub/ub.h"
-#include "hw/ub/ub_usi.h"
-#endif // CONFIG_UB
 #include "hw/s390x/adapter.h"
 #include "gdbstub/enums.h"
 #include "sysemu/kvm_int.h"
@@ -55,7 +51,6 @@
 
 #include "hw/boards.h"
 #include "sysemu/stats.h"
-#include "qemu/log.h"
 
 /* This check must be after config-host.h is included */
 #ifdef CONFIG_EVENTFD
@@ -93,7 +88,6 @@ bool kvm_allowed;
 bool kvm_readonly_mem_allowed;
 bool kvm_vm_attributes_allowed;
 bool kvm_msi_use_devid;
-bool kvm_usi_via_irqfd_allowed;
 static bool kvm_has_guest_debug;
 static int kvm_sstep_flags;
 static bool kvm_immediate_exit;
@@ -2083,64 +2077,6 @@ int kvm_irqchip_send_msi(KVMState *s, MSIMessage msg)
     return kvm_vm_ioctl(s, KVM_SIGNAL_MSI, &msi);
 }
 
-#ifdef CONFIG_UB
-int kvm_irqchip_add_usi_route(KVMRouteChange *c, USIMessage msg,
-                              uint32_t devid, UBDevice *udev)
-{
-    struct kvm_irq_routing_entry kroute = {};
-    int virq;
-    KVMState *s = c->s;
-
-    virq = kvm_irqchip_get_virq(s);
-    if (virq < 0) {
-        qemu_log("kvm irqchip get virq failed\n");
-        return virq;
-    }
-
-    kroute.gsi = virq;
-    kroute.type = KVM_IRQ_ROUTING_MSI;
-    kroute.flags = 0;
-    kroute.u.msi.address_lo = (uint32_t)msg.address;
-    kroute.u.msi.address_hi = msg.address >> 32;
-    kroute.u.msi.data = le32_to_cpu(msg.data);
-    kroute.flags = KVM_MSI_VALID_DEVID;
-    kroute.u.msi.devid = devid;
-
-    if (udev && kvm_arch_fixup_usi_route(&kroute, msg.address, msg.data, udev)) {
-        kvm_irqchip_release_virq(s, virq);
-        return -EINVAL;
-    }
-
-    kvm_add_routing_entry(s, &kroute);
-    c->changes++;
-
-    return virq;
-}
-
-int kvm_irqchip_update_usi_route(KVMRouteChange *c, int virq, USIMessage msg, UBDevice *udev)
-{
-    struct kvm_irq_routing_entry kroute = {};
-
-    qemu_log("ub device(%s %s) virq(%d) start update usi route.\n",
-             udev->name, udev->qdev.id, virq);
-    kroute.gsi = virq;
-    kroute.type = KVM_IRQ_ROUTING_MSI;
-    kroute.flags = 0;
-    kroute.u.msi.address_lo = (uint32_t)msg.address;
-    kroute.u.msi.address_hi = msg.address >> 32;
-    kroute.u.msi.data = le32_to_cpu(msg.data);
-    kroute.flags = KVM_MSI_VALID_DEVID;
-    kroute.u.msi.devid = ub_interrupt_id(udev);
-
-    if (udev && kvm_arch_fixup_usi_route(&kroute, msg.address, msg.data, udev)) {
-        qemu_log("failed to fixup usi route: addr(0x%lx) data(%u).\n", msg.address, msg.data);
-        return -EINVAL;
-    }
-
-    return kvm_update_routing_entry(c->s, &kroute);
-}
-#endif // CONFIG_UB
-
 int kvm_irqchip_add_msi_route(KVMRouteChange *c, int vector, PCIDevice *dev)
 {
     struct kvm_irq_routing_entry kroute = {};
@@ -2401,7 +2337,6 @@ static void kvm_irqchip_create(KVMState *s)
      */
     kvm_async_interrupts_allowed = true;
     kvm_halt_in_kernel_allowed = true;
-    kvm_usi_via_irqfd_allowed = true;
 
     kvm_init_irq_routing(s);
 

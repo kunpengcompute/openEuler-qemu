@@ -44,7 +44,6 @@ source virtio/Kconfig
 source vfio/Kconfig
 source xen/Kconfig
 source watchdog/Kconfig
-source ub/Kconfig
 
 # arch Kconfig
 source arm/Kconfig

@@ -1,3 +1,0 @@
-config HW_UB
-    bool
-    default y if UB

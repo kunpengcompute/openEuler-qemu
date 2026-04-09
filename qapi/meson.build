@@ -67,11 +67,6 @@ if have_system
     'tpm',
   ]
 endif
-if have_ub
-  qapi_all_modules += [
-    'ub',
-  ]
-endif
 if have_system or have_tools
   qapi_all_modules += [
     'ui',

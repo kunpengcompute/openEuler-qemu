@@ -245,11 +245,6 @@ typedef struct IOMMUTLBEvent {
 
 /* RAM can be private that has kvm guest memfd backend */
 #define RAM_GUEST_MEMFD   (1 << 12)
-void memory_region_add_reservation_with_ram(MemoryRegion *mr,
-                                            Object *owner,
-                                            const char *name,
-                                            hwaddr offset,
-                                            uint64_t size);
 
 static inline void iommu_notifier_init(IOMMUNotifier *n, IOMMUNotify fn,
                                        IOMMUNotifierFlag flags,

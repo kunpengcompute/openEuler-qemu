@@ -60,9 +60,6 @@
 #include "hw/acpi/acpi_generic_initiator.h"
 #include "hw/virtio/virtio-acpi.h"
 #include "target/arm/multiprocessing.h"
-#ifdef CONFIG_UB
-#include "hw/ub/ub_acpi.h"
-#endif
 
 #define ARM_SPI_BASE 32
 
@@ -326,11 +323,6 @@ build_iort(GArray *table_data, BIOSLinker *linker, VirtMachineState *vms)
         nb_nodes = 2; /* RC, ITS */
         rc_mapping_count = 1;
     }
-
-#ifdef CONFIG_UB
-    nb_nodes += 3; /* UBC0, UMU0, PMU0 */
-#endif
-
     /* Number of IORT Nodes */
     build_append_int_noprefix(table_data, nb_nodes, 4);
 
@@ -435,10 +427,6 @@ build_iort(GArray *table_data, BIOSLinker *linker, VirtMachineState *vms)
         /* output IORT node is the ITS group node (the first node) */
         build_iort_id_mapping(table_data, 0, 0x10000, IORT_NODE_OFFSET);
     }
-
-#ifdef CONFIG_UB
-    acpi_iort_add_ub(table_data);
-#endif
 
     acpi_table_end(linker, &table);
     g_array_free(smmu_idmaps, true);
@@ -874,10 +862,6 @@ build_dsdt(GArray *table_data, BIOSLinker *linker, VirtMachineState *vms)
     acpi_dsdt_add_tpm(scope, vms);
 #endif
 
-#ifdef CONFIG_UB
-    acpi_dsdt_add_ub(scope);
-#endif
-
     aml_append(dsdt, scope);
 
     /* copy AML table into ACPI tables blob */
@@ -925,10 +909,7 @@ void virt_acpi_build(VirtMachineState *vms, AcpiBuildTables *tables)
     /* DSDT is pointed to by FADT */
     dsdt = tables_blob->len;
     build_dsdt(tables_blob, tables->linker, vms);
-#ifdef CONFIG_UB
-    acpi_add_table(table_offsets, tables_blob);
-    build_ubrt(tables_blob, tables->linker);
-#endif
+
     /* FADT MADT PPTT GTDT MCFG SPCR DBG2 pointed to by RSDT */
     acpi_add_table(table_offsets, tables_blob);
     build_fadt_rev6(tables_blob, tables->linker, vms, dsdt);
@@ -1037,6 +1018,7 @@ void virt_acpi_build(VirtMachineState *vms, AcpiBuildTables *tables)
                      " or PCI bridges.\n");
     }
     acpi_align_size(tables_blob, ACPI_BUILD_TABLE_SIZE);
+
 
     /* Cleanup memory that's no longer used. */
     g_array_free(table_offsets, true);
