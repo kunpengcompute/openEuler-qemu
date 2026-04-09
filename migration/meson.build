@@ -31,10 +31,6 @@ system_ss.add(files(
   'threadinfo.c',
 ), gnutls, zlib)
 
-if have_urma_migration
-  system_ss.add(files('urma.c'))
-endif
-
 if get_option('replication').allowed()
   system_ss.add(files('colo-failover.c', 'colo.c'))
 else

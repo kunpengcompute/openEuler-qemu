@@ -162,9 +162,6 @@ Property migration_properties[] = {
     DEFINE_PROP_ZERO_PAGE_DETECTION("zero-page-detection", MigrationState,
                        parameters.zero_page_detection,
                        ZERO_PAGE_DETECTION_MULTIFD),
-    DEFINE_PROP_UINT8("hdbss-buffer-size", MigrationState,
-                      parameters.hdbss_buffer_size,
-                      DEFAULT_HDBSS_BUFFER_SIZE),
 
     /* Migration capabilities */
     DEFINE_PROP_MIG_CAP("x-xbzrle", MIGRATION_CAPABILITY_XBZRLE),
@@ -181,8 +178,6 @@ Property migration_properties[] = {
     DEFINE_PROP_MIG_CAP("x-multifd", MIGRATION_CAPABILITY_MULTIFD),
     DEFINE_PROP_MIG_CAP("x-background-snapshot",
             MIGRATION_CAPABILITY_BACKGROUND_SNAPSHOT),
-    DEFINE_PROP_MIG_CAP("x-onecopy", MIGRATION_CAPABILITY_ONECOPY),
-    DEFINE_PROP_MIG_CAP("x-devices-parallel", MIGRATION_CAPABILITY_DEVICES_PARALLEL),
 #ifdef CONFIG_LINUX
     DEFINE_PROP_MIG_CAP("x-zero-copy-send",
             MIGRATION_CAPABILITY_ZERO_COPY_SEND),
@@ -292,29 +287,6 @@ bool migrate_postcopy_ram(void)
     return s->capabilities[MIGRATION_CAPABILITY_POSTCOPY_RAM];
 }
 
-#ifdef CONFIG_URMA_MIGRATION
-bool migrate_urma(void)
-{
-    MigrationState *s = migrate_get_current();
-
-    return s->urma_migration;
-}
-#endif
-
-bool migrate_devices_parallel(void)
-{
-    MigrationState *s = migrate_get_current();
-
-    return s->capabilities[MIGRATION_CAPABILITY_DEVICES_PARALLEL];
-}
-
-bool migrate_onecopy_ram(void)
-{
-    MigrationState *s = migrate_get_current();
-
-    return s->capabilities[MIGRATION_CAPABILITY_ONECOPY];
-}
-
 bool migrate_rdma_pin_all(void)
 {
     MigrationState *s = migrate_get_current();
@@ -332,11 +304,6 @@ bool migrate_release_ram(void)
 bool migrate_return_path(void)
 {
     MigrationState *s = migrate_get_current();
-#ifdef CONFIG_URMA_MIGRATION
-    if (migrate_urma()) {
-        return false;
-    }
-#endif
 
     return s->capabilities[MIGRATION_CAPABILITY_RETURN_PATH];
 }
@@ -459,9 +426,7 @@ INITIALIZE_MIGRATE_CAPS_SET(check_caps_background_snapshot,
     MIGRATION_CAPABILITY_XBZRLE,
     MIGRATION_CAPABILITY_X_COLO,
     MIGRATION_CAPABILITY_VALIDATE_UUID,
-    MIGRATION_CAPABILITY_ZERO_COPY_SEND,
-    MIGRATION_CAPABILITY_ONECOPY,
-    MIGRATION_CAPABILITY_DEVICES_PARALLEL);
+    MIGRATION_CAPABILITY_ZERO_COPY_SEND);
 
 static bool migrate_incoming_started(void)
 {
@@ -800,13 +765,6 @@ MigMode migrate_mode(void)
     return mode;
 }
 
-int migrate_hdbss_buffer_size(void)
-{
-    MigrationState *s = migrate_get_current();
-
-    return s->parameters.hdbss_buffer_size;
-}
-
 int migrate_multifd_channels(void)
 {
     MigrationState *s = migrate_get_current();
@@ -968,8 +926,6 @@ MigrationParameters *qmp_query_migrate_parameters(Error **errp)
     params->zero_page_detection = s->parameters.zero_page_detection;
     params->has_direct_io = true;
     params->direct_io = s->parameters.direct_io;
-    params->has_hdbss_buffer_size = true;
-    params->hdbss_buffer_size = s->parameters.hdbss_buffer_size;
 
     return params;
 }
@@ -1003,7 +959,6 @@ void migrate_params_init(MigrationParameters *params)
     params->has_mode = true;
     params->has_zero_page_detection = true;
     params->has_direct_io = true;
-    params->has_hdbss_buffer_size = true;
 }
 
 /*
@@ -1292,10 +1247,6 @@ static void migrate_params_test_apply(MigrateSetParameters *params,
     if (params->has_direct_io) {
         dest->direct_io = params->direct_io;
     }
-
-    if (params->has_hdbss_buffer_size) {
-        dest->hdbss_buffer_size = params->hdbss_buffer_size;
-    }
 }
 
 static void migrate_params_apply(MigrateSetParameters *params, Error **errp)
@@ -1424,10 +1375,6 @@ static void migrate_params_apply(MigrateSetParameters *params, Error **errp)
 
     if (params->has_direct_io) {
         s->parameters.direct_io = params->direct_io;
-    }
-
-    if (params->has_hdbss_buffer_size) {
-        s->parameters.hdbss_buffer_size = params->hdbss_buffer_size;
     }
 }
 

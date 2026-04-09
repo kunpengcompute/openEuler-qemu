@@ -136,7 +136,6 @@ int kvm_create_guest_memfd(uint64_t size, uint64_t flags, Error **errp)
 {
     return -ENOSYS;
 }
-
 #ifdef CONFIG_UB
 int kvm_irqchip_add_usi_route(KVMRouteChange *c, USIMessage msg, uint32_t devid, UBDevice *udev)
 {
@@ -148,15 +147,3 @@ int kvm_irqchip_update_usi_route(KVMRouteChange *c, int virq, USIMessage msg, UB
     return -ENOSYS;
 }
 #endif // CONFIG_UB
-
-#ifdef CONFIG_HUGEPAGE_POD
-int kvm_update_touched_log(void)
-{
-    return -ENOSYS;
-}
-
-int kvm_clear_slot_dirty_bitmap(void *ram)
-{
-    return -ENOSYS;
-}
-#endif

@@ -22,12 +22,6 @@
 #include "qemu/madvise.h"
 #include "qemu/cutils.h"
 #include "hw/qdev-core.h"
-#ifdef CONFIG_MBIND_PROPORTION
-#include "qemu/option.h"
-#include "sysemu/sysemu.h"
-#include "qemu/log.h"
-#include "qemu/units.h"
-#endif
 
 #ifdef CONFIG_NUMA
 #include <numaif.h>
@@ -40,12 +34,6 @@ QEMU_BUILD_BUG_ON(HOST_MEM_POLICY_DEFAULT != MPOL_DEFAULT);
 QEMU_BUILD_BUG_ON(HOST_MEM_POLICY_PREFERRED != MPOL_PREFERRED);
 QEMU_BUILD_BUG_ON(HOST_MEM_POLICY_BIND != MPOL_BIND);
 QEMU_BUILD_BUG_ON(HOST_MEM_POLICY_INTERLEAVE != MPOL_INTERLEAVE);
-#endif
-
-#ifdef CONFIG_MBIND_PROPORTION
-#define PROPORTION_MAX_NUM 11
-#define PER_PROPORTION_MAX_LENGTH 32
-#define PROPORTION_MAX_LENGTH 512
 #endif
 
 char *
@@ -150,22 +138,6 @@ out:
     error_setg(errp, "NUMA node binding are not supported by this QEMU");
 #endif
 }
-
-#ifdef CONFIG_MBIND_PROPORTION
-static void
-host_memory_backend_set_propertion(Object *obj, Visitor *v, const char *name,
-                                   void *opaque, Error **errp)
-{
-#ifdef CONFIG_NUMA
-    HostMemoryBackend *backend = MEMORY_BACKEND(obj);
-    char *pro;
-    visit_type_str(v, name, &pro, errp);
-    backend->propertion = pro;
-#else
-    error_setg(errp, "NUMA node binding are not supported by this QEMU");
-#endif
-}
-#endif
 
 static int
 host_memory_backend_get_policy(Object *obj, Error **errp G_GNUC_UNUSED)
@@ -357,103 +329,6 @@ size_t host_memory_backend_pagesize(HostMemoryBackend *memdev)
     return pagesize;
 }
 
-#ifdef CONFIG_MBIND_PROPORTION
-static void mbind_by_proportions(void *ptr, const char *bind_proportions, uint64_t sz, Error **errp)
-{
-    char proportion_str[PROPORTION_MAX_LENGTH];
-    char proportions[PROPORTION_MAX_NUM][PER_PROPORTION_MAX_LENGTH];
-    int proportions_num, i;
-    char *token;
-    uint64_t size = 0;
-    long mbind_ret = -1;
-    uint64_t size_total = 0;
-
-    if (strlen(bind_proportions) >= PROPORTION_MAX_LENGTH) {
-        error_setg(errp, "Length of bind_proportions config is too long");
-        return;
-    }
-    memcpy(proportion_str, bind_proportions, strlen(bind_proportions) + 1);
-    proportions_num = 0;
-    token = strtok(proportion_str, ":");
-    while (token != NULL) {
-        if (strlen(token) >= PER_PROPORTION_MAX_LENGTH) {
-            error_setg(errp, "Length of bind_proportion token %zu is too long", strlen(token));
-            return;
-        }
-        memcpy(proportions[proportions_num], token, strlen(token) + 1);
-        proportions_num++;
-        if (proportions_num >= PROPORTION_MAX_NUM) {
-            error_setg(errp, "Invalid proportions number, max is %d", PROPORTION_MAX_NUM - 1);
-            return;
-        }
-        token = strtok(NULL, ":");
-    }
-
-    for (i = 0; i < proportions_num; i++) {
-        unsigned long tmp_lastbit, tmp_maxnode;
-        char prop[PER_PROPORTION_MAX_LENGTH];
-        char *end, *prop_token, *pos;
-        long int node_id;
-        long size_token;
-        DECLARE_BITMAP(tmp_host_nodes, MAX_NODES + 1) = {0};
-
-        ptr = (void*)((char *)ptr + size);
-        if (strlen(proportions[i]) >= PER_PROPORTION_MAX_LENGTH) {
-            error_setg(errp, "Length of bind_proportion token %zu is too long", strlen(proportions[i]));
-            return;
-        }
-        memcpy(prop, proportions[i], strlen(proportions[i]) + 1);
-        prop_token = strtok(prop, "-");
-        if (prop_token == NULL) {
-            error_setg(errp, "Invalid bind node and size config");
-            return;
-        }
-        size_token = strtol(prop_token, &end, 10);
-        if (*end != '\0') {
-            error_setg(errp, "Invalid size format: '%s' (expected number)", prop_token);
-            return;
-        }
-        size = size_token * MiB;
-        size_total += size;
-        prop_token = strtok(NULL, "-");
-        if (prop_token == NULL) {
-            error_setg(errp, "Missing node specification in token: %s", proportions[i]);
-            return;
-        }
-        pos = strstr(prop_token, "node");
-        if (pos == NULL) {
-            error_setg(errp, "Invalid node info in token: %s", prop_token);
-            return;
-        }
-        pos += strlen("node");
-        node_id = strtol(pos, &end, 10);
-        if (*end != '\0') {
-            error_setg(errp, "Failed to convert node_id from string to number");
-            return;
-        }
-        if (node_id < 0 || node_id > MAX_NODES) {
-            error_setg(errp, "Invalid node id %ld", node_id);
-            return;
-        }
-        bitmap_set(tmp_host_nodes, node_id, 1);
-        tmp_lastbit = find_last_bit(tmp_host_nodes, MAX_NODES);
-        tmp_maxnode = (tmp_lastbit + 1) % (MAX_NODES + 1);
-        qemu_log("mbind args: addr %p, size  '%" PRIu64 "', node: %ld, \n", ptr, size, node_id);
-        mbind_ret = mbind(ptr, size, MPOL_BIND, tmp_host_nodes, tmp_maxnode + 1,
-            MPOL_MF_STRICT | MPOL_MF_MOVE);
-        if (mbind_ret < 0) {
-            error_setg_errno(errp, errno, "Failed to mbind address to host node");
-            return;
-        }
-    }
-    if (size_total != sz) {
-        error_setg(errp, "Invalid propertion size config");
-        return;
-    }
-    return;
-}
-#endif
-
 static void
 host_memory_backend_memory_complete(UserCreatable *uc, Error **errp)
 {
@@ -499,20 +374,7 @@ host_memory_backend_memory_complete(UserCreatable *uc, Error **errp)
      */
     unsigned flags = MPOL_MF_STRICT | MPOL_MF_MOVE;
     int mode = backend->policy;
-#ifdef CONFIG_MBIND_PROPORTION
-        const char *proportion = backend->propertion;
-        if (proportion != NULL) {
-            Error *local_err = NULL;
-            mbind_by_proportions(ptr, proportion, sz, &local_err);
-            if (local_err) {
-                free(backend->propertion);
-                error_propagate(errp, local_err);
-                return;
-            }
-            free(backend->propertion);
-            goto prealloc;
-        }
-#endif
+
     /* check for invalid host-nodes and policies and give more verbose
      * error messages than mbind(). */
     if (maxnode && backend->policy == MPOL_DEFAULT) {
@@ -560,18 +422,12 @@ host_memory_backend_memory_complete(UserCreatable *uc, Error **errp)
      * This is necessary to guarantee memory is allocated with
      * specified NUMA policy in place.
      */
-#ifdef CONFIG_MBIND_PROPORTION
-prealloc:
-#endif
-    if (backend->prealloc) {
-        Error *local_err = NULL;
-        qemu_prealloc_mem(memory_region_get_fd(&backend->mr), ptr, sz,
-                          backend->prealloc_threads,
-                          backend->prealloc_context, async, &local_err);
-        if (local_err) {
-            error_propagate(errp, local_err);
-            return;
-        }
+    if (backend->prealloc && !qemu_prealloc_mem(memory_region_get_fd(&backend->mr),
+                                                ptr, sz,
+                                                backend->prealloc_threads,
+                                                backend->prealloc_context,
+                                                async, errp)) {
+        return;
     }
 }
 
@@ -690,14 +546,6 @@ host_memory_backend_class_init(ObjectClass *oc, void *data)
         NULL, NULL);
     object_class_property_set_description(oc, "host-nodes",
         "Binds memory to the list of NUMA host nodes");
-#ifdef CONFIG_MBIND_PROPORTION
-    object_class_property_add(oc, "host-nodes-propertion", "str",
-        NULL,
-        host_memory_backend_set_propertion,
-        NULL, NULL);
-    object_class_property_set_description(oc, "host-nodes-propertion",
-            "Mark the memory bind to host node by propertion");
-#endif
     object_class_property_add_enum(oc, "policy", "HostMemPolicy",
         &HostMemPolicy_lookup,
         host_memory_backend_get_policy,
