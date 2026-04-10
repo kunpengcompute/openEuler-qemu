@@ -52,9 +52,3 @@ config VFIO_USER_SERVER_ALLOWED
 
 config HV_BALLOON_POSSIBLE
     bool
-
-config UB
-    bool
-
-config URMA_MIGRATION
-    bool

@@ -27,9 +27,6 @@
 #include "postcopy-ram.h"
 #include "sysemu/runstate.h"
 #include "migration/misc.h"
-#ifdef CONFIG_URMA_MIGRATION
-#include "urma.h"
-#endif
 
 struct PostcopyBlocktimeContext;
 
@@ -51,13 +48,6 @@ struct PostcopyBlocktimeContext;
  * big enough and make sure we won't overflow easily.
  */
 #define CLEAR_BITMAP_SHIFT_MAX            31
-
-/*
- * The default HDBSS size. The value ranges [0, 9].
- * Set to 0 to disable the HDBSS feature.
- */
-#define DEFAULT_HDBSS_BUFFER_SIZE          0
-#define MAX_HDBSS_BUFFER_SIZE              9
 
 /* This is an abstraction of a "temp huge page" for postcopy's purpose */
 typedef struct {
@@ -467,17 +457,6 @@ struct MigrationState {
     bool switchover_acked;
     /* Is this a rdma migration */
     bool rdma_migration;
-
-    /* Is this a urma migration */
-    bool urma_migration;
-#ifdef CONFIG_URMA_MIGRATION
-    URMAContext *urma_ctx;
-#endif
-    int64_t urma_init_time;
-    int64_t urma_exchange_time;
-    int64_t last_memcpy_time;
-    int64_t ram_reg_time;
-    int64_t dev_mig_time;
 };
 
 void migrate_set_state(MigrationStatus *state, MigrationStatus old_state,
@@ -557,12 +536,5 @@ int migration_rp_wait(MigrationState *s);
  * to remember the target is always the migration thread.
  */
 void migration_rp_kick(MigrationState *s);
-
-#ifdef CONFIG_HUGEPAGE_POD
-int ram_init_touched_log(void);
-#endif
-
-bool need_fast_migrate(void);
-void migration_downtime_start(MigrationState *s);
 
 #endif

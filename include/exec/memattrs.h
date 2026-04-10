@@ -51,7 +51,7 @@ typedef struct MemTxAttrs {
      */
     unsigned int memory:1;
     /* Requester ID (for MSI for example) */
-    unsigned int requester_id;
+    unsigned int requester_id:16;
 } MemTxAttrs;
 
 /* Bus masters which don't specify any attributes will get this,
@@ -60,9 +60,6 @@ typedef struct MemTxAttrs {
  * from "didn't specify" if necessary).
  */
 #define MEMTXATTRS_UNSPECIFIED ((MemTxAttrs) { .unspecified = 1 })
-
-/* memory access with memory */
-#define MEMTXATTRS_MEMORY ((MemTxAttrs) { .memory = 1 })
 
 /* New-style MMIO accessors can indicate that the transaction failed.
  * A zero (MEMTX_OK) response means success; anything else is a failure

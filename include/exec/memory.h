@@ -245,11 +245,6 @@ typedef struct IOMMUTLBEvent {
 
 /* RAM can be private that has kvm guest memfd backend */
 #define RAM_GUEST_MEMFD   (1 << 12)
-void memory_region_add_reservation_with_ram(MemoryRegion *mr,
-                                            Object *owner,
-                                            const char *name,
-                                            hwaddr offset,
-                                            uint64_t size);
 
 static inline void iommu_notifier_init(IOMMUNotifier *n, IOMMUNotify fn,
                                        IOMMUNotifierFlag flags,
@@ -1951,17 +1946,6 @@ static inline bool memory_region_is_nonvolatile(MemoryRegion *mr)
 {
     return mr->nonvolatile;
 }
-
-#ifdef CONFIG_HUGEPAGE_POD
-/**
- * memory_region_is_huge_pod: check whether a memory region is POD hugepage
- *
- * Returns %true if a memory region is POD hugepage.
- *
- * @mr: the memory region being queried
- */
-bool memory_region_is_huge_pod(MemoryRegion *mr);
-#endif
 
 /**
  * memory_region_get_fd: Get a file descriptor backing a RAM memory region.

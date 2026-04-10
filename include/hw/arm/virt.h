@@ -50,6 +50,12 @@
 /* GPIO pins */
 #define GPIO_PIN_POWER_BUTTON  3
 
+/* MMIO region size for SMMUv3 */
+#define SMMU_IO_LEN 0x20000
+
+/* Max supported nested SMMUv3 */
+#define MAX_SMMU_ACCEL 64
+
 enum {
     VIRT_FLASH,
     VIRT_MEM,
@@ -63,6 +69,7 @@ enum {
     VIRT_GIC_REDIST,
     VIRT_SMMU,
     VIRT_UART0,
+    VIRT_SMMU_ACCEL,
     VIRT_MMIO,
     VIRT_RTC,
     VIRT_FW_CFG,
@@ -87,19 +94,12 @@ enum {
     VIRT_HIGH_GIC_REDIST2 =  VIRT_LOWMEMMAP_LAST,
     VIRT_HIGH_PCIE_ECAM,
     VIRT_HIGH_PCIE_MMIO,
-#ifdef CONFIG_UB
-    VIRT_HIGH_UB_MMIO,
-    VIRT_UB_IDEV_ERS,
-    VIRT_UBC_BASE_REG,
-    VIRT_UBIOS_INFO_TABLE,
-    VIRT_UB_MEM_CC,
-    VIRT_UB_MEM_NC,
-#endif // CONFIG_UB
 };
 
 typedef enum VirtIOMMUType {
     VIRT_IOMMU_NONE,
     VIRT_IOMMU_SMMUV3,
+    VIRT_IOMMU_SMMUV3_ACCEL,
     VIRT_IOMMU_VIRTIO,
 } VirtIOMMUType;
 
@@ -156,18 +156,6 @@ struct VirtMachineState {
     bool highmem_ecam;
     bool highmem_mmio;
     bool highmem_redists;
-#ifdef CONFIG_UB
-    bool highmem_ub_mmio;
-    bool highmem_idev_ers;
-    bool highmem_ubc_base_reg;
-    bool highmem_ubios_info_table;
-    bool highmem_ub_mem_cc;
-    bool highmem_ub_mem_nc;
-    bool ummu;
-    bool ub_cluster_mode;
-    bool fm_deployment;
-    UBBus *ub_bus;
-#endif // CONFIG_UB
     bool its;
     bool tcg_its;
     bool virt;
@@ -175,6 +163,7 @@ struct VirtMachineState {
     bool mte;
     bool dtb_randomness;
     bool second_ns_uart_present;
+    int smmu_accel_count;
     OnOffAuto acpi;
     VirtGICType gic_version;
     VirtIOMMUType iommu;
@@ -231,6 +220,12 @@ static inline int virt_gicv3_redist_region_count(VirtMachineState *vms)
 
     return (MACHINE(vms)->smp.cpus > redist0_capacity &&
             vms->highmem_redists) ? 2 : 1;
+}
+
+static inline bool virt_has_smmuv3(const VirtMachineState *vms)
+{
+    return vms->iommu == VIRT_IOMMU_SMMUV3 ||
+           vms->iommu == VIRT_IOMMU_SMMUV3_ACCEL;
 }
 
 #endif /* QEMU_ARM_VIRT_H */
