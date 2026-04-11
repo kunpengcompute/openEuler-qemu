@@ -472,6 +472,13 @@
 #     and can result in more stable read performance.  Requires KVM
 #     with accelerator property "dirty-ring-size" set.  (Since 8.1)
 #
+# @onecopy: If enabled, live migration will skip the iteration phase
+#     and enter to the completion phase:suspend the source VM and
+#     synchronize all VM states to the destination host.  (Since 8.2)
+#
+# @devices-parallel: If enabled, parallel save vmstate with stop cpu.
+#     (Since 8.2)
+#
 # @mapped-ram: Migrate using fixed offsets in the migration file for
 #     each RAM page.  Requires a migration URI that supports seeking,
 #     such as a file.  (since 9.0)
@@ -484,7 +491,7 @@
 ##
 { 'enum': 'MigrationCapability',
   'data': ['xbzrle', 'rdma-pin-all', 'auto-converge', 'zero-blocks',
-           'events', 'postcopy-ram',
+           'events', 'postcopy-ram', 'onecopy', 'devices-parallel',
            { 'name': 'x-colo', 'features': [ 'unstable' ] },
            'release-ram',
            'return-path', 'pause-before-switchover', 'multifd',
@@ -545,7 +552,9 @@
 #           {"state": false, "capability": "zero-blocks"},
 #           {"state": true, "capability": "events"},
 #           {"state": false, "capability": "postcopy-ram"},
-#           {"state": false, "capability": "x-colo"}
+#           {"state": false, "capability": "x-colo"},
+#           {"state": false, "capability": "onecopy"},
+#           {"state": false, "capability": "devices-parallel"}
 #        ]}
 ##
 { 'command': 'query-migrate-capabilities', 'returns':   ['MigrationCapabilityStatus']}
@@ -832,6 +841,9 @@
 #     only has effect if the @mapped-ram capability is enabled.
 #     (Since 9.1)
 #
+# @hdbss-buffer-size: Size of the HDBSS(Hardware Dirty state tracking Structure).
+#     Defaults to 0.  (Since 8.6)
+#
 # Features:
 #
 # @unstable: Members @x-checkpoint-delay and
@@ -857,7 +869,8 @@
            'vcpu-dirty-limit',
            'mode',
            'zero-page-detection',
-           'direct-io'] }
+           'direct-io',
+           'hdbss-buffer-size'] }
 
 ##
 # @MigrateSetParameters:
@@ -1007,6 +1020,9 @@
 #     only has effect if the @mapped-ram capability is enabled.
 #     (Since 9.1)
 #
+# @hdbss-buffer-size: Size of the HDBSS(Hardware Dirty state tracking Structure).
+#     Defaults to 0.  (Since 8.6)
+#
 # Features:
 #
 # @unstable: Members @x-checkpoint-delay and
@@ -1047,7 +1063,8 @@
             '*vcpu-dirty-limit': 'uint64',
             '*mode': 'MigMode',
             '*zero-page-detection': 'ZeroPageDetection',
-            '*direct-io': 'bool' } }
+            '*direct-io': 'bool',
+            '*hdbss-buffer-size': 'uint8'} }
 
 ##
 # @migrate-set-parameters:
@@ -1211,6 +1228,9 @@
 #     only has effect if the @mapped-ram capability is enabled.
 #     (Since 9.1)
 #
+# @hdbss-buffer-size: Size of the HDBSS(Hardware Dirty state tracking Structure).
+#     Defaults to 0.  (Since 8.6)
+#
 # Features:
 #
 # @unstable: Members @x-checkpoint-delay and
@@ -1248,7 +1268,8 @@
             '*vcpu-dirty-limit': 'uint64',
             '*mode': 'MigMode',
             '*zero-page-detection': 'ZeroPageDetection',
-            '*direct-io': 'bool' } }
+            '*direct-io': 'bool',
+            '*hdbss-buffer-size': 'uint8'} }
 
 ##
 # @query-migrate-parameters:
@@ -1499,12 +1520,16 @@
 #
 # @rdma: Migrate via RDMA.
 #
+# @urma: Migrate via URMA.
+#
+# @hcom: Migrate via URMA.
+#
 # @file: Direct the migration stream to a file.
 #
 # Since: 8.2
 ##
 { 'enum': 'MigrationAddressType',
-  'data': [ 'socket', 'exec', 'rdma', 'file' ] }
+  'data': [ 'socket', 'exec', 'rdma', 'file', 'urma', 'hcom' ] }
 
 ##
 # @FileMigrationArgs:
@@ -1545,7 +1570,9 @@
     'socket': 'SocketAddress',
     'exec': 'MigrationExecCommand',
     'rdma': 'InetSocketAddress',
-    'file': 'FileMigrationArgs' } }
+    'file': 'FileMigrationArgs',
+    'hcom': 'SocketAddress',
+    'urma': 'SocketAddress' } }
 
 ##
 # @MigrationChannelType:

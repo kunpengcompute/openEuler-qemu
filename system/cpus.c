@@ -46,6 +46,7 @@
 #include "hw/boards.h"
 #include "hw/hw.h"
 #include "trace.h"
+#include "migration/migration.h"
 
 #ifdef CONFIG_LINUX
 
@@ -298,6 +299,7 @@ static int do_vm_stop(RunState state, bool send_stop)
         if (oldstate == RUN_STATE_RUNNING) {
             pause_all_vcpus();
         }
+	migration_downtime_start(migrate_get_current());
         vm_state_notify(0, state);
         if (send_stop) {
             qapi_event_send_stop();

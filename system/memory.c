@@ -3696,6 +3696,26 @@ bool memory_region_init_rom_device(MemoryRegion *mr,
     return true;
 }
 
+void memory_region_add_reservation_with_ram(MemoryRegion *mr,
+                                            Object *owner,
+                                            const char *name,
+                                            hwaddr offset,
+                                            uint64_t size)
+{
+    Error *local_err = NULL;
+    uint32_t ram_flags = 0;
+    MemoryRegion *resved = g_malloc(sizeof(*resved));
+    char *mrname = g_strdup_printf("%s-reservedmemory", name ? name : "(none)");
+
+    memory_region_init_ram_flags_nomigrate(resved, owner, mrname, size, ram_flags, &local_err);
+
+    memory_region_add_subregion(mr, offset, resved);
+    g_free(mrname);
+    if (local_err) {
+        error_report_err(local_err);
+    }
+}
+
 /*
  * Support system builds with CONFIG_FUZZ using a weak symbol and a stub for
  * the fuzz_dma_read_cb callback
@@ -3740,3 +3760,28 @@ static void memory_register_types(void)
 }
 
 type_init(memory_register_types)
+
+#ifdef CONFIG_HUGEPAGE_POD
+#define HUGEPAGESIZE (1 << 21)
+bool memory_region_is_huge_pod(MemoryRegion *mr)
+{
+    HostMemoryBackend *backend;
+
+    rcu_read_lock();
+    while (mr->alias) {
+        mr = mr->alias;
+    }
+    backend = (HostMemoryBackend *)object_dynamic_cast(mr->owner, TYPE_MEMORY_BACKEND);
+    rcu_read_unlock();
+
+    if (backend == NULL || backend->prealloc) {
+        return false;
+    }
+
+    if (host_memory_backend_pagesize(backend) != HUGEPAGESIZE) {
+        return false;
+    }
+
+    return true;
+}
+#endif

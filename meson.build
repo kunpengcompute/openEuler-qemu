@@ -149,6 +149,17 @@ have_tpm = get_option('tpm') \
   .require(host_os != 'windows', error_message: 'TPM emulation only available on POSIX systems') \
   .allowed()
 
+# ub
+have_ub = get_option('ub') \
+  .require(host_os == 'linux', error_message: 'UB is supported only on Linux') \
+  .allowed()
+
+# urma migration
+have_urma_migration = get_option('urma_migration') \
+  .require(host_os == 'linux', error_message: 'urma_migration is supported only on Linux') \
+  .require(cpu == 'aarch64', error_message: 'urma_migration is supported only on aarch64') \
+  .allowed()
+
 # vhost
 have_vhost_user = get_option('vhost_user') \
   .disable_auto_if(host_os != 'linux') \
@@ -2136,6 +2147,21 @@ endif
 
 config_host_data = configuration_data()
 
+# mbind_proportion
+have_mbind_proportion = get_option('mbind_by_proportion') \
+  .require(host_os == 'linux', error_message: 'mbind_by_proportion is supported only on Linux') \
+  .allowed()
+
+config_host_data.set('CONFIG_MBIND_PROPORTION', have_mbind_proportion)
+
+# hugepage pod
+have_hugepage_pod = get_option('hugepage_pod') \
+  .require(host_os == 'linux', error_message: 'hugepage_pod is supported only on Linux') \
+  .require(cpu == 'aarch64', error_message: 'hugepage_pod is supported only on aarch64') \
+  .allowed()
+
+config_host_data.set('CONFIG_HUGEPAGE_POD', have_hugepage_pod)
+
 audio_drivers_selected = []
 if have_system
   audio_drivers_available = {
@@ -2379,6 +2405,8 @@ config_host_data.set('CONFIG_VHOST_NET_VDPA', have_vhost_net_vdpa)
 config_host_data.set('CONFIG_VHOST_KERNEL', have_vhost_kernel)
 config_host_data.set('CONFIG_VHOST_USER', have_vhost_user)
 config_host_data.set('CONFIG_VHOST_CRYPTO', have_vhost_user_crypto)
+config_host_data.set('CONFIG_UB', have_ub)
+config_host_data.set('CONFIG_URMA_MIGRATION', have_urma_migration)
 config_host_data.set('CONFIG_VHOST_VDPA', have_vhost_vdpa)
 config_host_data.set('CONFIG_VMNET', vmnet.found())
 config_host_data.set('CONFIG_VHOST_USER_BLK_SERVER', have_vhost_user_blk_server)
@@ -3074,6 +3102,8 @@ host_kconfig = \
   (opengl.found() ? ['CONFIG_OPENGL=y'] : []) + \
   (x11.found() ? ['CONFIG_X11=y'] : []) + \
   (fdt.found() ? ['CONFIG_FDT=y'] : []) + \
+  (have_ub ? ['CONFIG_UB=y'] : []) + \
+  (have_urma_migration ? ['CONFIG_URMA_MIGRATION=y'] : []) + \
   (have_vhost_user ? ['CONFIG_VHOST_USER=y'] : []) + \
   (have_vhost_vdpa ? ['CONFIG_VHOST_VDPA=y'] : []) + \
   (have_vhost_kernel ? ['CONFIG_VHOST_KERNEL=y'] : []) + \
@@ -3437,6 +3467,8 @@ if have_system
     'system',
     'ui',
     'hw/remote',
+    'hw/ub',
+    'hw/ub/hisi'
   ]
 endif
 if have_system or have_user
@@ -4267,6 +4299,8 @@ endif
 summary_info += {'D-Bus display':     dbus_display}
 summary_info += {'QOM debugging':     get_option('qom_cast_debug')}
 summary_info += {'Relocatable install': get_option('relocatable')}
+summary_info += {'ub support': have_ub}
+summary_info += {'urma migration support': have_urma_migration}
 summary_info += {'vhost-kernel support': have_vhost_kernel}
 summary_info += {'vhost-net support': have_vhost_net}
 summary_info += {'vhost-user support': have_vhost_user}
@@ -4544,6 +4578,8 @@ summary_info += {'libudev':           libudev}
 summary_info += {'FUSE lseek':        fuse_lseek.found()}
 summary_info += {'selinux':           selinux}
 summary_info += {'libdw':             libdw}
+summary_info += {'mbind proportion':  have_mbind_proportion}
+summary_info += {'hugepage pod':      have_hugepage_pod}
 if host_os == 'freebsd'
   summary_info += {'libinotify-kqueue': inotify}
 endif
