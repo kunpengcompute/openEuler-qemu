@@ -963,7 +963,7 @@ static void vfio_realize(UBDevice *udev, Error **errp)
 
     ret = vfio_attach_device(vdev->vbasedev.name, &vdev->vbasedev,
                              ub_device_iommu_address_space(udev), errp);
-    if (ret) {
+    if (!ret) {
         goto error;
     }
 
