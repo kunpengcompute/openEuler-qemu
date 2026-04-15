@@ -561,7 +561,7 @@ static int vfio_usi_vector_do_use(UBDevice *udev, uint16_t nr, USIMessage *msg,
         fd = event_notifier_get_fd(&vector->kvm_interrupt);
         ret = vfio_set_irq_signaling(&vdev->vbasedev, VFIO_UB_MSIX_IRQ_INDEX, nr,
                                      VFIO_IRQ_SET_ACTION_TRIGGER, fd, &err);
-        if (ret) {
+        if (!ret) {
             error_reportf_err(err, VFIO_MSG_PREFIX, vdev->vbasedev.name);
         }
     }
@@ -580,7 +580,7 @@ static void vfio_usi_vector_release(UBDevice *udev, uint16_t nr)
 
         qemu_log("udev(%s %s) start update fd to qemu.\n",
                  udev->name, udev->qdev.id);
-        if (vfio_set_irq_signaling(&vdev->vbasedev, VFIO_UB_MSIX_IRQ_INDEX, nr,
+        if (!vfio_set_irq_signaling(&vdev->vbasedev, VFIO_UB_MSIX_IRQ_INDEX, nr,
                                    VFIO_IRQ_SET_ACTION_TRIGGER, fd, &err)) {
             error_reportf_err(err, VFIO_MSG_PREFIX, vdev->vbasedev.name);
             return;
