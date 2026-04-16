@@ -303,7 +303,6 @@ static int do_vm_stop(RunState state, bool send_stop)
             pause_all_vcpus();
             qemu_log("stop vcpu cost time: %ld ms\n",
                      qemu_clock_get_ms(QEMU_CLOCK_REALTIME) - start_time);
-            trace_all_vcpus_paused();
             start_time = qemu_clock_get_ms(QEMU_CLOCK_REALTIME);
         } else {
             start_time = qemu_clock_get_ms(QEMU_CLOCK_REALTIME);

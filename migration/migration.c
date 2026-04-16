@@ -3564,9 +3564,6 @@ static void *migration_thread(void *opaque)
     Error *local_err = NULL;
     int ret;
 
-    /* report migration thread pid to libvirt */
-    qapi_event_send_migration_pid(qemu_get_thread_id());
-
     thread = migration_threads_add("live_migration", qemu_get_thread_id());
 
     rcu_register_thread();
