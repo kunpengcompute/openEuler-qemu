@@ -3689,6 +3689,9 @@ out:
     object_unref(OBJECT(s));
     rcu_unregister_thread();
     migration_threads_remove(thread);
+#ifdef CONFIG_URMA_MIGRATION
+    record_migration_log(s);
+#endif
     return NULL;
 }
 
@@ -3849,9 +3852,6 @@ fail_setup:
     qemu_fclose(fb);
     object_unref(OBJECT(s));
     rcu_unregister_thread();
-#ifdef CONFIG_URMA_MIGRATION
-    record_migration_log(s);
-#endif
 
     return NULL;
 }
